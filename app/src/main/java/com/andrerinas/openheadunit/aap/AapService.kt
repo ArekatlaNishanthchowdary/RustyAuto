@@ -4569,6 +4569,9 @@ class AapService : Service() {
      * Refused while the group is in use, and the stored pair is then what the next create asks for.
      */
     private fun rotateWifiDirectIdentity() {
+        // The settings screen has the stack down, and a rename is a wireless change like any other
+        // Save: without this the close leaves it down and the new name never goes on the air.
+        if (wirelessPausedForSettings) wirelessRearmPendingForSettings = true
         val native = wifiLauncherManager.active as? WifiLauncherNative
         val handshake = native?.handshakeManager
         val wifiDirect = wifiLauncherManager.sharedServices.wifiDirectManager
