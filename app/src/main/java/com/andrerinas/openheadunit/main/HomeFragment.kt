@@ -554,7 +554,7 @@ class HomeFragment : Fragment() {
         val barConnections = HomePrimaryPolicy.barConnections(
             decision, chosen, HomePagesPolicy.barCarriesEveryConnection(pageCount)
         )
-        HomeUiHelper.applyBar(ctx, root, appSettings, barConnections, palette, decision.tiles)
+        HomeUiHelper.applyBar(ctx, root, appSettings, barConnections, palette, decision.tiles, decision.stage)
         HomeUiHelper.applyPrimaryCard(
             ctx, root, appSettings, decision, usbPhone?.let { phoneName(it) }, reconnectSecondsLeft, palette,
             networkLine = ConnectionStageTracker.network.value?.let { networkText(it) }

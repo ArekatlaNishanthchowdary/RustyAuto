@@ -1,5 +1,7 @@
 package com.andrerinas.openheadunit.utils
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Context
@@ -21,6 +23,7 @@ import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.graphics.drawable.StateListDrawable
 import android.os.Build
+import android.os.SystemClock
 import android.provider.Settings as SystemSettings
 import android.util.TypedValue
 import android.view.Gravity
@@ -64,6 +67,8 @@ object HomeUiHelper {
     private const val SHINE_SWEEP_MS = 1_600L
     /** How far past the end the light travels, as a share of a pass: the rest between sweeps. */
     private const val SHINE_REST = 0.35f
+    /** A step older than this gets no further pass: each frame redraws the home, which a stall would keep up for good. */
+    private const val SHINE_STEP_LIMIT_MS = 5_000L
     private const val SHINE_ALPHA_ON_DAY = 0xA6
     private const val SHINE_ALPHA_AT_NIGHT = 0x8C
     private const val TILE_SHINE_ALPHA = 0x59
@@ -353,7 +358,9 @@ object HomeUiHelper {
         settings: Settings,
         barConnections: List<Connection>,
         palette: Palette,
-        tiles: Map<Connection, TileState> = emptyMap()
+        tiles: Map<Connection, TileState> = emptyMap(),
+        /** The step the connecting tile is on; each new one gives its light a few more passes. */
+        stage: ConnectionStage? = null
     ) {
         Connection.values().forEach { connection ->
             val tile = rootView.findViewById<ViewGroup>(tileId(connection)) ?: return@forEach
@@ -385,7 +392,7 @@ object HomeUiHelper {
                         { shape(palette.tilePressed, radius, palette.fill(color), strokePx) }
                     )
                     // The same light as the progress bar, across the whole tile, icon and label included.
-                    val shine = startTileShine(tile, withAlpha(color, TILE_SHINE_ALPHA), radius)
+                    val shine = startTileShine(tile, withAlpha(color, TILE_SHINE_ALPHA), radius, stage)
                     paintTile(tile, if (shine != null) LayerDrawable(arrayOf(frame, shine)) else frame, palette.text, palette.text)
                 }
                 TileState.IDLE -> paintTile(tile, tileBackground(context, palette), palette.text, palette.text)
@@ -628,7 +635,7 @@ object HomeUiHelper {
         progress?.visibility = if (connecting && stage != null) View.VISIBLE else View.GONE
         if (connecting && stage != null) {
             setProgress(rootView, stage.rank, ConnectionStage.STARTING_PROJECTION.rank)
-            startProgressShine(rootView)
+            startProgressShine(rootView, stage)
         } else {
             stopProgressShine(rootView)
         }
@@ -1182,38 +1189,59 @@ object HomeUiHelper {
     }
 
     /**
-     * A light that sweeps the done part of the bar over and over, so a step that takes a while
-     * still reads as work going on. Not started when the user turned animations off, and stopped
+     * A light that sweeps the done part of the bar for the first seconds of each step, so it reads
+     * as work going on. Not started when the user turned animations off, and stopped
      * whenever the bar goes away, so a slow head unit is not redrawing something it does not show.
      */
-    private fun startProgressShine(rootView: View) {
+    private fun startProgressShine(rootView: View, stage: ConnectionStage) {
         val fill = rootView.findViewById<View>(R.id.home_primary_progress_fill) ?: return
         val shine = rootView.findViewById<View>(R.id.home_primary_progress_shine) ?: return
-        if (shine.getTag(R.id.home_progress_shine) != null) return
+        (shine.getTag(R.id.home_progress_shine) as? StepSweep)?.let { it.onStage(stage); return }
         if (!animationsEnabled(rootView.context)) {
             shine.visibility = View.GONE
             return
         }
         shine.visibility = View.VISIBLE
-        val animator = ValueAnimator.ofFloat(0f, 1f + SHINE_REST).apply {
-            duration = (SHINE_SWEEP_MS * (1f + SHINE_REST)).toLong()
-            repeatCount = ValueAnimator.INFINITE
-            interpolator = AccelerateDecelerateInterpolator()
-            addUpdateListener {
-                val travelled = (it.animatedValue as Float).coerceAtMost(1f)
-                // Read every frame: the bar grows with each step while the light runs.
-                shine.translationX = -shine.width + travelled * (fill.width + shine.width)
-            }
+        val sweep = StepSweep(stage) { travelled ->
+            // Read every frame: the bar grows with each step while the light runs.
+            shine.translationX = -shine.width + travelled * (fill.width + shine.width)
         }
         val detach = object : View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(v: View) {}
             override fun onViewDetachedFromWindow(v: View) = stopProgressShine(rootView)
         }
-        shine.setTag(R.id.home_progress_shine, animator)
+        shine.setTag(R.id.home_progress_shine, sweep)
         shine.setTag(R.id.home_progress_shine_detach, detach)
         shine.addOnAttachStateChangeListener(detach)
         shine.translationX = -shine.layoutParams.width.toFloat()
-        animator.start()
+        sweep.animator.start()
+    }
+
+    /**
+     * The light's passes, for the first [SHINE_STEP_LIMIT_MS] of each connection step. Only ever
+     * ended between two passes, where the light is off the end, and kept on its view after that, so
+     * rendering the same step again does not start it over. A new step carries a running pass on.
+     */
+    private class StepSweep(private var stage: ConnectionStage?, onTravelled: (Float) -> Unit) {
+        private var stepSinceMs = SystemClock.uptimeMillis()
+        val animator: ValueAnimator = ValueAnimator.ofFloat(0f, 1f + SHINE_REST).apply {
+            duration = (SHINE_SWEEP_MS * (1f + SHINE_REST)).toLong()
+            repeatCount = ValueAnimator.INFINITE
+            interpolator = AccelerateDecelerateInterpolator()
+            addUpdateListener { onTravelled((it.animatedValue as Float).coerceAtMost(1f)) }
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationRepeat(animation: Animator) {
+                    if (SystemClock.uptimeMillis() - stepSinceMs >= SHINE_STEP_LIMIT_MS) animation.cancel()
+                }
+            })
+        }
+
+        fun onStage(next: ConnectionStage?) {
+            if (next == stage) return
+            stage = next
+            stepSinceMs = SystemClock.uptimeMillis()
+            if (!animator.isRunning) animator.start()
+        }
     }
 
     /**
@@ -1222,33 +1250,29 @@ object HomeUiHelper {
      * label stay on top of it and nothing is added to the layout. Null when animations are off.
      * The running drawable is kept on the tile, so each render reuses it instead of restarting it.
      */
-    private fun startTileShine(tile: View, @ColorInt color: Int, radius: Float): Drawable? {
+    private fun startTileShine(tile: View, @ColorInt color: Int, radius: Float, stage: ConnectionStage?): Drawable? {
         (tile.getTag(R.id.home_tile_shine) as? TileShine)?.let { running ->
             running.color = color
+            running.sweep?.onStage(stage)
             return running
         }
         if (!animationsEnabled(tile.context)) return null
         val shine = TileShine(color, radius)
-        val animator = ValueAnimator.ofFloat(0f, 1f + SHINE_REST).apply {
-            duration = (SHINE_SWEEP_MS * (1f + SHINE_REST)).toLong()
-            repeatCount = ValueAnimator.INFINITE
-            interpolator = AccelerateDecelerateInterpolator()
-            addUpdateListener { shine.travelled = (it.animatedValue as Float).coerceAtMost(1f) }
-        }
+        val sweep = StepSweep(stage) { shine.travelled = it }
         val detach = object : View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(v: View) {}
             override fun onViewDetachedFromWindow(v: View) = stopTileShine(tile)
         }
-        shine.animator = animator
+        shine.sweep = sweep
         tile.setTag(R.id.home_tile_shine, shine)
         tile.setTag(R.id.home_tile_shine_detach, detach)
         tile.addOnAttachStateChangeListener(detach)
-        animator.start()
+        sweep.animator.start()
         return shine
     }
 
     private fun stopTileShine(tile: View) {
-        (tile.getTag(R.id.home_tile_shine) as? TileShine)?.animator?.cancel()
+        (tile.getTag(R.id.home_tile_shine) as? TileShine)?.sweep?.animator?.cancel()
         (tile.getTag(R.id.home_tile_shine_detach) as? View.OnAttachStateChangeListener)?.let {
             tile.removeOnAttachStateChangeListener(it)
         }
@@ -1261,7 +1285,7 @@ object HomeUiHelper {
      * shape does the clipping, which a clip path would not do under hardware drawing before API 18.
      */
     private class TileShine(@ColorInt color: Int, private val radius: Float) : Drawable() {
-        var animator: ValueAnimator? = null
+        var sweep: StepSweep? = null
         var color: Int = color
             set(value) {
                 if (field == value) return
@@ -1323,7 +1347,7 @@ object HomeUiHelper {
     /** Ends the sweep, for a bar that is hidden or a home that is no longer on screen. */
     fun stopProgressShine(rootView: View) {
         val shine = rootView.findViewById<View>(R.id.home_primary_progress_shine) ?: return
-        (shine.getTag(R.id.home_progress_shine) as? ValueAnimator)?.cancel()
+        (shine.getTag(R.id.home_progress_shine) as? StepSweep)?.animator?.cancel()
         (shine.getTag(R.id.home_progress_shine_detach) as? View.OnAttachStateChangeListener)?.let {
             shine.removeOnAttachStateChangeListener(it)
         }

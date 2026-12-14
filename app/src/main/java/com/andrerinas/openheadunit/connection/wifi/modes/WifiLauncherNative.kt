@@ -510,12 +510,15 @@ class WifiLauncherNative : WifiLauncher {
             // The pill is reported here as well as poked, so both stand down together or it claims
             // a wake that will not run.
             AppLog.i("AapService: automatic wake is paused by the session policy. Keeping listeners available.")
+            // Nothing is on its way any more, so a network step must not stay up as if it were.
+            ConnectionStageTracker.reportWirelessWaiting()
         } else if (!service.userExitedAA) {
             if (handshakeManager?.reportsWake() != false) ConnectionStageTracker.report(ConnectionStage.WAKING_PHONE)
             handshakeManager?.reportHctNetworkReady()
             handshakeManager?.triggerPoke()
         } else {
             AppLog.i("AapService: userExitedAA is true. Skipping auto-poke.")
+            ConnectionStageTracker.reportWirelessWaiting()
         }
     }
 
