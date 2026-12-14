@@ -9,7 +9,7 @@ plugins {
 
 android {
     compileSdk = 36
-    ndkVersion = "29.0.14206865"
+    ndkVersion = "27.1.12297006"
     namespace = "com.andrerinas.openheadunit"
 
     buildFeatures {
@@ -23,6 +23,37 @@ android {
             version = "3.22.1"
         }
     }
+
+    // Built here, not checked in, so the APK can never package a library older than its source.
+    // ponytail: arm64 only, the test unit's ABI; every other ABI uses the Kotlin fallback.
+    val rustTarget = "aarch64-linux-android"
+    val rustJniLibs = layout.buildDirectory.dir("generated/rustJniLibs")
+    val buildRustFraming = tasks.register<Exec>("buildRustFraming") {
+        val windows = System.getProperty("os.name").startsWith("Windows")
+        val host = when {
+            windows -> "windows-x86_64"
+            System.getProperty("os.name").startsWith("Mac") -> "darwin-x86_64"
+            else -> "linux-x86_64"
+        }
+        val crate = rootProject.file("rust-framing")
+        val cargoOut = layout.buildDirectory.dir("rust").get().asFile
+        val library = cargoOut.resolve("$rustTarget/release/libheadunit_framing.so")
+        val packaged = rustJniLibs.get().file("arm64-v8a/libheadunit_framing.so").asFile
+        inputs.files(fileTree(crate) { exclude("target/**") })
+        inputs.property("ndk", ndkVersion)
+        outputs.file(packaged)
+        workingDir = crate
+        environment(
+            "CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER",
+            ndkDirectory.resolve(
+                "toolchains/llvm/prebuilt/$host/bin/${rustTarget}21-clang" + if (windows) ".cmd" else ""
+            ).path
+        )
+        commandLine("cargo", "build", "--release", "--locked", "--target", rustTarget, "--target-dir", cargoOut.path)
+        doLast { library.copyTo(packaged, overwrite = true) }
+    }
+    sourceSets.getByName("main").jniLibs.srcDir(rustJniLibs)
+    tasks.named("preBuild") { dependsOn(buildRustFraming) }
 
     val copyRootAssets = tasks.register<Copy>("copyRootAssets") {
         from("${project.rootDir}/CHANGELOG.md", "${project.rootDir}/LICENSE")
@@ -194,7 +225,7 @@ android {
         }
 
         getByName("debug") {
-            // debugging setup
+            applicationIdSuffix = ".rusttest"
         }
     }
 

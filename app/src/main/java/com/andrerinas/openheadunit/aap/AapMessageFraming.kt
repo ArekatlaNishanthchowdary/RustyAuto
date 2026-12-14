@@ -24,12 +24,12 @@ object AapMessageFraming {
     const val FLAG_BIT_CONTROL = 0x04
     const val FLAG_BIT_ENCRYPTED = 0x08
 
-    fun isLast(flags: Int): Boolean = flags and FLAG_BIT_LAST != 0
-    fun carriesTotalLength(flags: Int): Boolean = carriesMessageType(flags) && !isLast(flags)
+    fun isLast(flags: Int): Boolean = if (RustFraming.available) RustFraming.nativeIsLast(flags) else flags and FLAG_BIT_LAST != 0
+    fun carriesTotalLength(flags: Int): Boolean = if (RustFraming.available) RustFraming.nativeCarriesTotalLength(flags) else (flags and FLAG_BIT_FIRST != 0 && flags and FLAG_BIT_LAST == 0)
 
     /** The type begins here, but a short first fragment may not contain both bytes yet. */
-    fun carriesMessageType(flags: Int): Boolean = flags and FLAG_BIT_FIRST != 0
+    fun carriesMessageType(flags: Int): Boolean = if (RustFraming.available) RustFraming.nativeCarriesMessageType(flags) else flags and FLAG_BIT_FIRST != 0
 
     /** One permit per complete DATA message; CSD and partial fragments consume none. */
-    fun completesMediaData(type: Int, flags: Int): Boolean = type == 0 && isLast(flags)
+    fun completesMediaData(type: Int, flags: Int): Boolean = if (RustFraming.available) RustFraming.nativeCompletesMediaData(type, flags) else type == 0 && (flags and FLAG_BIT_LAST != 0)
 }

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- The debug build has its own application id and installs beside the release app. Android
+         refuses a second app that declares the same permission under another signature, so only
+         the release app declares it. -->
+    <permission
+        android:name="com.andrerinas.headunitrevived.permission.NAVIGATION_UPDATE"
+        tools:node="remove" />
+</manifest>
