@@ -30,6 +30,9 @@ jobs:
           java-version: "17"
           cache: gradle
 
+      - name: Add Rust Android target
+        run: rustup target add aarch64-linux-android
+
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
         with:
