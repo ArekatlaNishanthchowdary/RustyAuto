@@ -27,7 +27,7 @@ For everything the app itself can do (wired and wireless modes, CarPlay, setting
 
 <p align="center">
   <img src="docs/images/android-auto.png" width="80%" alt="Android Auto running on the Redmi Note 9"><br>
-  <em>Android Auto, wireless from a Galaxy S24 (map blurred for privacy)</em>
+  <em>Android Auto with music and navigation, wireless from a Galaxy S24 (map blurred for privacy)</em>
 </p>
 
 <p align="center">
