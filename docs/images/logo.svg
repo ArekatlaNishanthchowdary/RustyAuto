@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d2230"/><stop offset="1" stop-color="#0d1017"/></linearGradient>
+    <linearGradient id="rust" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f5873a"/><stop offset="1" stop-color="#b7410e"/></linearGradient>
+    <linearGradient id="road" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a4256"/><stop offset="1" stop-color="#596482"/></linearGradient>
+    <clipPath id="hole"><circle cx="256" cy="256" r="118"/></clipPath>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <path d="M404.4,234.5 L431.1,238.5 L431.1,273.5 L404.4,277.5 L395.3,311.6 L416.4,328.4 L398.9,358.7 L373.8,348.9 L348.9,373.8 L358.7,398.9 L328.4,416.4 L311.6,395.3 L277.5,404.4 L273.5,431.1 L238.5,431.1 L234.5,404.4 L200.4,395.3 L183.6,416.4 L153.3,398.9 L163.1,373.8 L138.2,348.9 L113.1,358.7 L95.6,328.4 L116.7,311.6 L107.6,277.5 L80.9,273.5 L80.9,238.5 L107.6,234.5 L116.7,200.4 L95.6,183.6 L113.1,153.3 L138.2,163.1 L163.1,138.2 L153.3,113.1 L183.6,95.6 L200.4,116.7 L234.5,107.6 L238.5,80.9 L273.5,80.9 L277.5,107.6 L311.6,116.7 L328.4,95.6 L358.7,113.1 L348.9,138.2 L373.8,163.1 L398.9,153.3 L416.4,183.6 L395.3,200.4 Z" fill="url(#rust)"/>
+  <circle cx="256" cy="256" r="118" fill="#141824"/>
+  <g clip-path="url(#hole)">
+    <rect x="130" y="130" width="252" height="140" fill="#1b2133"/>
+    <circle cx="256" cy="262" r="34" fill="#f5873a" opacity="0.9"/>
+    <rect x="130" y="262" width="252" height="130" fill="#141824"/>
+    <path d="M244,262 L268,262 L360,380 L152,380 Z" fill="url(#road)"/>
+    <path d="M254,272 L258,272 L259,288 L253,288 Z M252,302 L260,302 L262,326 L250,326 Z M249,342 L263,342 L266,376 L246,376 Z" fill="#ffd9b8"/>
+  </g>
+  <circle cx="256" cy="256" r="118" fill="none" stroke="#b7410e" stroke-width="10"/>
+</svg>
