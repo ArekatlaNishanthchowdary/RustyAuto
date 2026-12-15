@@ -1,0 +1,9 @@
+service aa_setup /system/bin/sh /system/etc/androidauto/setup.sh
+    user root
+    group root
+    seclabel u:r:su:s0
+    disabled
+    oneshot
+
+on property:sys.boot_completed=1
+    start aa_setup
