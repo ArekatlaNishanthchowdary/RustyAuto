@@ -2,7 +2,8 @@
 # Installs the debug APK on the running emulator, starts the main screen, and fails if the
 # app crashes or a class or method is missing on this API level.
 set -u
-PKG=com.andrerinas.headunitrevived
+# Debug builds carry the .rusttest suffix (app/build.gradle.kts).
+PKG=com.andrerinas.headunitrevived.rusttest
 OUT=${SMOKE_OUT:-smoke}
 mkdir -p "$OUT"
 api=$(adb shell getprop ro.build.version.sdk | tr -d '\r')
